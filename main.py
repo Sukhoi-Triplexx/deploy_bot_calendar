@@ -4,7 +4,7 @@ import logging
 import asyncio
 from datetime import datetime, time
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes, JobQueue
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 
 # Настройка логирования
 logging.basicConfig(
@@ -13,7 +13,7 @@ logging.basicConfig(
 )
 
 # Конфигурация
-BOT_TOKEN = "8060853581:AAESUpo1Y6ZR7qC12WLAJkHABSdILuYAnOc"  # Ваш токен
+BOT_TOKEN = "8060853581:AAESUpo1Y6ZR7qC12WLAJkHABSdILuYAnOc"
 
 class DeploymentCalendarBot:
     def __init__(self):
@@ -78,7 +78,7 @@ class DeploymentCalendarBot:
 /zodiacs - Список всех знаков зодиака
 /best_days - Самые благоприятные дни месяца
 /daily - Ежедневный отчет
-/subscribe - Подписаться на ежедневные уведомления в 8:00
+/subscribe - Подписаться на ежедневные уведомления
 /unsubscribe - Отписаться от уведомлений
 /stats - Статистика бота
 
@@ -352,7 +352,7 @@ class DeploymentCalendarBot:
 Подписчики на уведомления: {len(self.subscribed_users)}
 Ваш статус: {'🔔 Подписан' if is_subscribed else '🔕 Не подписан'}
 
-Следующая рассылка: завтра в 8:00
+Для ежедневных уведомлений используйте команду /daily
         """
         
         keyboard = []
@@ -379,7 +379,7 @@ class DeploymentCalendarBot:
 /zodiacs - Список всех знаков зодиака
 /best_days - Самые благоприятные дни месяца
 /daily - Ежедневный отчет
-/subscribe - Подписаться на уведомления в 8:00
+/subscribe - Подписаться на уведомления
 /unsubscribe - Отписаться от уведомлений
 /stats - Статистика бота
 
@@ -391,7 +391,6 @@ class DeploymentCalendarBot:
         await self.send_message(update, context, help_text)
 
     async def send_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE, text: str, reply_markup=None):
-        """Универсальный метод отправки сообщений"""
         try:
             if update.message:  # Если это обычное сообщение
                 await update.message.reply_text(text, reply_markup=reply_markup)
@@ -407,89 +406,7 @@ class DeploymentCalendarBot:
         except Exception as e:
             logging.error(f"Ошибка при отправке сообщения: {e}")
 
-    async def send_daily_notifications(self, context: ContextTypes.DEFAULT_TYPE):
-        """Ежедневная рассылка уведомлений в 8:00"""
-        if not self.subscribed_users:
-            logging.info("Нет подписанных пользователей для рассылки")
-            return
-        
-        today = datetime.now()
-        data = self.get_calendar_data(today.year, today.month)
-        
-        if not data:
-            logging.error("Не удалось получить данные для ежедневной рассылки")
-            return
-        
-        # Формируем сообщение для рассылки
-        message_text = f"🌅 Доброе утро! Календарь деплоя на {today.day:02d}.{today.month:02d}.{today.year}\n\n"
-        
-        # Реальная логика анализа данных из API
-        good_signs = []
-        neutral_signs = []
-        bad_signs = []
-        
-        # Анализируем сегодняшний день для всех знаков зодиака
-        for sign_data in data['result']['signs']:
-            sign_name = self.zodiac_signs.get(sign_data['id'], sign_data['name_ru'])
-            
-            if today.day in sign_data['horoscope']['good']:
-                good_signs.append(sign_name)
-            elif today.day in sign_data['horoscope']['neutral']:
-                neutral_signs.append(sign_name)
-            elif today.day in sign_data['horoscope']['bad']:
-                bad_signs.append(sign_name)
-        
-        # Формируем сообщение на основе реальных данных
-        if good_signs:
-            message_text += "🟢 Отличный день для деплоя у:\n"
-            message_text += "\n".join(f"• {sign}" for sign in good_signs) + "\n\n"
-        
-        if neutral_signs:
-            message_text += "🟡 Нейтральный день для деплоя у:\n"
-            message_text += "\n".join(f"• {sign}" for sign in neutral_signs) + "\n\n"
-        
-        if bad_signs and (not good_signs and not neutral_signs):
-            message_text += "🔴 Неблагоприятный день для деплоя у большинства знаков\n\n"
-        
-        # Добавляем статистику
-        total_signs = len(data['result']['signs'])
-        message_text += f"Статистика на сегодня:\n"
-        message_text += f"🟢 Благоприятно: {len(good_signs)} из {total_signs} знаков\n"
-        message_text += f"🟡 Нейтрально: {len(neutral_signs)} из {total_signs} знаков\n"
-        message_text += f"🔴 Неблагоприятно: {len(bad_signs)} из {total_signs} знаков\n\n"
-        
-        # Добавляем рекомендацию
-        good_percentage = (len(good_signs) / total_signs) * 100
-        if good_percentage >= 50:
-            message_text += "💫 Отличный день для деплоя! Большинство знаков имеют благоприятные условия.\n\n"
-        elif good_percentage >= 30:
-            message_text += "⚡ Неплохой день для деплоя. Есть несколько благоприятных знаков.\n\n"
-        else:
-            message_text += "💤 Сегодня лучше отдохнуть или провести тестирование.\n\n"
-        
-        message_text += "💡 Используйте /best_days чтобы увидеть лучшие дни месяца"
-        
-        # Отправляем сообщения всем подписанным пользователям
-        successful_sends = 0
-        failed_sends = 0
-        
-        for user_id in list(self.subscribed_users):
-            try:
-                await context.bot.send_message(
-                    chat_id=user_id,
-                    text=message_text
-                )
-                successful_sends += 1
-                await asyncio.sleep(0.1)
-            except Exception as e:
-                logging.error(f"Не удалось отправить сообщение пользователю {user_id}: {e}")
-                failed_sends += 1
-                self.subscribed_users.discard(user_id)
-        
-        logging.info(f"Ежедневная рассылка: успешно {successful_sends}, неудачно {failed_sends}")
-
     async def handle_callback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Обработчик callback запросов от кнопок"""
         query = update.callback_query
         await query.answer()
         
@@ -520,21 +437,9 @@ class DeploymentCalendarBot:
             sign_id = callback_data[5:]
             await self.show_sign_calendar(update, context, sign_id)
 
-    def setup_job_queue(self, application: Application):
-        """Настройка планировщика заданий"""
-        job_queue = application.job_queue
-        
-        # Ежедневная рассылка в 8:00 утра
-        job_queue.run_daily(
-            self.send_daily_notifications,
-            time(hour=8, minute=0, second=0),
-            name="daily_deployment_notifications"
-        )
-        
-        logging.info("Планировщик заданий настроен: ежедневная рассылка в 8:00")
-
 def main():
     """Основная функция запуска бота"""
+    # Создаем приложение (без JobQueue для простоты)
     application = Application.builder().token(BOT_TOKEN).build()
     
     bot = DeploymentCalendarBot()
@@ -552,11 +457,9 @@ def main():
     application.add_handler(CommandHandler("help", bot.help_command))
     application.add_handler(CallbackQueryHandler(bot.handle_callback))
     
-    # Настраиваем планировщик заданий
-    bot.setup_job_queue(application)
-    
     # Запускаем бота
-    logging.info("Бот запущен!")
+    logging.info("Бот запущен! (Ежедневные уведомления отключены)")
+    logging.info("Используйте команду /daily для получения ежедневного отчета")
     application.run_polling()
 
 if __name__ == "__main__":
